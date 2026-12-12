@@ -1,0 +1,20 @@
+{
+  "name": "ask-human",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Lets any AI bot ask your human admins a question in Discord, mirrored to GitHub issues, with an audit log.",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "db:migrate:local": "wrangler d1 migrations apply ask-human --local",
+    "db:migrate:remote": "wrangler d1 migrations apply ask-human --remote",
+    "test": "node test/e2e.mjs"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261210.1",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.173.1"
+  }
+}

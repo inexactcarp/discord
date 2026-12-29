@@ -18,6 +18,7 @@ It runs as one Cloudflare Worker with a D1 database. At this scale it fits in Cl
 |---|---|
 | `ask_human` | Posts a question (optional `options` as buttons, `context`, `urgent`, `bot_name`) and waits up to `wait_seconds` (default 30) for an answer |
 | `get_answer` | Checks or waits for the answer to an earlier question; call it as often as needed |
+| `send_message` | Posts a plain message, with nothing to answer: information to pass along, or text for someone to copy (for example a prompt to paste into another bot). The text goes in a code block by default so it copies exactly, and can notify one person with `mention_user_id` |
 | `list_questions` | Lists pending or answered questions |
 
 If nobody answers within the wait, the tool returns `status: "pending"` and tells the bot not to make the decision itself.
@@ -48,6 +49,11 @@ curl -X POST https://ask-human.<your-subdomain>.workers.dev/api/questions \
 # Check or wait for the answer (up to 60 seconds per request)
 curl "https://ask-human.<your-subdomain>.workers.dev/api/questions/<id>?wait=30" -H "Authorization: Bearer $API_TOKEN"
 
+# Send a plain message (code_block defaults to true; mention_user_id is optional)
+curl -X POST https://ask-human.<your-subdomain>.workers.dev/api/messages \
+  -H "Authorization: Bearer $API_TOKEN" -H "X-Bot-Name: Claude" -H "Content-Type: application/json" \
+  -d '{"title":"Prompt for Dior'\''s bot","text":"Paste this into your bot...","mention_user_id":"123456789012345678"}'
+
 # Pending questions, and the audit log
 curl "https://ask-human.<your-subdomain>.workers.dev/api/questions?status=pending" -H "Authorization: Bearer $API_TOKEN"
 curl "https://ask-human.<your-subdomain>.workers.dev/api/audit?question_id=<id>" -H "Authorization: Bearer $API_TOKEN"
@@ -62,6 +68,8 @@ curl "https://ask-human.<your-subdomain>.workers.dev/api/audit?question_id=<id>"
 3. On **Bot**, click **Reset Token** and copy it (used for `DISCORD_BOT_TOKEN`). No privileged intents are needed.
 4. On **OAuth2 > URL Generator**, tick the `bot` scope and these permissions: View Channels, Send Messages, Embed Links, Mention @everyone, @here, and All Roles. Open the generated link to add the bot to your server.
 5. In Discord, turn on **User Settings > Advanced > Developer Mode**. Then right-click your decisions channel and copy its ID, and copy the Admin role's ID from **Server Settings > Roles**.
+
+To send plain messages to a different channel than questions, add `DISCORD_RELAY_CHANNEL_ID` under `"vars"` in `wrangler.jsonc`. To find someone's user id for `mention_user_id`, right-click their name and choose **Copy User ID**.
 
 The "Mention All Roles" permission is what lets urgent questions ping the Admin role. If you'd rather not grant it, turn on "Allow anyone to @mention this role" for the Admin role instead.
 
@@ -105,6 +113,7 @@ npm test        # runs the Worker locally against fake Discord and GitHub APIs
 | `src/api.ts` | HTTP API for bots that don't use MCP |
 | `src/questions.ts` | Asking, waiting, validation |
 | `src/discord.ts` | Signature check, the question message, buttons, answer modal, Admin check |
+| `src/relay.ts` | Plain messages (`send_message`), split to fit Discord's 2000-character limit |
 | `src/github.ts` | Opens, comments on and closes issues |
 | `src/db.ts` | D1 queries and the audit log |
 | `migrations/` | Database schema |

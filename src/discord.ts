@@ -91,20 +91,28 @@ export function questionMessage(env: Env, q: Question) {
   };
 }
 
-export async function postQuestion(env: Env, q: Question): Promise<{ channelId: string; messageId: string }> {
+export async function discordPost(
+  env: Env,
+  channelId: string,
+  payload: unknown,
+): Promise<{ channelId: string; messageId: string }> {
   const base = env.DISCORD_API_BASE ?? "https://discord.com/api/v10";
-  const res = await fetch(`${base}/channels/${env.DISCORD_CHANNEL_ID}/messages`, {
+  const res = await fetch(`${base}/channels/${channelId}/messages`, {
     method: "POST",
     headers: {
       Authorization: `Bot ${env.DISCORD_BOT_TOKEN}`,
       "Content-Type": "application/json",
       "User-Agent": "DiscordBot (https://github.com/inexactcarp/discord, 0.1.0)",
     },
-    body: JSON.stringify(questionMessage(env, q)),
+    body: JSON.stringify(payload),
   });
   if (!res.ok) throw new Error(`Discord post failed: ${res.status} ${await res.text()}`);
   const msg = (await res.json()) as { id: string; channel_id: string };
   return { channelId: msg.channel_id, messageId: msg.id };
+}
+
+export function postQuestion(env: Env, q: Question): Promise<{ channelId: string; messageId: string }> {
+  return discordPost(env, env.DISCORD_CHANNEL_ID, questionMessage(env, q));
 }
 
 function json(data: unknown, status = 200): Response {

@@ -18,6 +18,8 @@
     "DISCORD_CHANNEL_ID": "",
     // Role allowed to answer, and pinged for urgent questions (Server Settings > Roles > Copy Role ID)
     "DISCORD_ADMIN_ROLE_ID": "",
+    // Optional: channel for plain messages from send_message. Leave empty to use DISCORD_CHANNEL_ID.
+    "DISCORD_RELAY_CHANNEL_ID": "",
     // Repo where each question is mirrored as an issue
     "GITHUB_REPO": "inexactcarp/discord"
   }

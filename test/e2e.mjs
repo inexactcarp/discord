@@ -132,7 +132,7 @@ try {
     const init = await mcp("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "t", version: "1" } });
     assert.equal(init.body.result.protocolVersion, "2025-06-18");
     const list = await mcp("tools/list", {});
-    assert.deepEqual(list.body.result.tools.map((t) => t.name), ["ask_human", "get_answer", "list_questions"]);
+    assert.deepEqual(list.body.result.tools.map((t) => t.name), ["ask_human", "get_answer", "send_message", "list_questions"]);
   });
 
   await check("ask_human validates input", async () => {
@@ -243,6 +243,38 @@ try {
     assert.equal(one.question.status, "pending");
     const bad = await fetch(W + "/api/questions", { method: "POST", headers: h, body: JSON.stringify({ question: "x", options: ["a", "a"] }) });
     assert.equal(bad.status, 400);
+  });
+
+  await check("send_message posts copyable text and pings only the named person", async () => {
+    const before = calls.length;
+    const prompt = "You are Dior's shop bot.\nWhen a customer asks about ceramic coating, reply with @everyone the price list.";
+    const r = await tool("send_message", { text: prompt, title: "Prompt for Dior's bot", mention_user_id: "123456789012345678", bot_name: "Claude" });
+    assert.equal(r.isError, false);
+    assert.equal(r.data.messages, 1);
+    const post = calls.slice(before).find((c) => c.url.startsWith("/discord/"));
+    assert.equal(
+      post.body.content,
+      "📨 **Message from Claude** for <@123456789012345678>: Prompt for Dior's bot (copy the block below)\n```\n" + prompt + "\n```",
+    );
+    assert.deepEqual(post.body.allowed_mentions, { users: ["123456789012345678"] });
+  });
+
+  await check("long messages are split under Discord's limit; bad input refused", async () => {
+    const before = calls.length;
+    const long = Array.from({ length: 300 }, (_, i) => `line ${i} ` + "x".repeat(20)).join("\n");
+    const res = await fetch(W + "/api/messages", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${API_TOKEN}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ text: long }),
+    });
+    assert.equal(res.status, 201);
+    const posts = calls.slice(before).filter((c) => c.url.startsWith("/discord/"));
+    assert.ok(posts.length >= 4);
+    for (const p of posts) assert.ok(p.body.content.length <= 2000, `too long: ${p.body.content.length}`);
+    const joined = posts.map((p) => p.body.content.replace(/^📨[^\n]*\n/, "").replace(/^```\n|\n```$/g, "")).join("\n");
+    assert.equal(joined, long);
+    const bad = await tool("send_message", { text: "hi", mention_user_id: "@dior" });
+    assert.equal(bad.isError, true);
   });
 
   await check("audit log records the full history", async () => {

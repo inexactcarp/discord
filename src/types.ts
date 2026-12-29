@@ -4,6 +4,8 @@ export interface Env {
   DISCORD_PUBLIC_KEY: string;
   DISCORD_CHANNEL_ID: string;
   DISCORD_ADMIN_ROLE_ID: string;
+  // Optional: channel for relayed messages. Defaults to DISCORD_CHANNEL_ID.
+  DISCORD_RELAY_CHANNEL_ID?: string;
   API_TOKEN: string;
   GITHUB_TOKEN?: string;
   GITHUB_REPO?: string;

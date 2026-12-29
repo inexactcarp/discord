@@ -1,6 +1,7 @@
 // Plain HTTP API, for bots that don't speak MCP.
 import { listAudit, listQuestions } from "./db";
 import { ask, parseWait, publicView, validateAsk, waitForAnswer } from "./questions";
+import { sendRelay, validateRelay } from "./relay";
 import { InputError, type Env } from "./types";
 
 export async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
@@ -30,6 +31,13 @@ export async function handleApi(req: Request, env: Env, url: URL): Promise<Respo
       const q = await waitForAnswer(env, m[1], parseWait(url.searchParams.get("wait"), 0));
       if (!q) return Response.json({ error: "not found" }, { status: 404 });
       return Response.json({ question: publicView(q) });
+    }
+
+    if (path === "/api/messages" && req.method === "POST") {
+      const raw = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+      if (!raw || typeof raw !== "object") throw new InputError("Body must be a JSON object");
+      const sent = await sendRelay(env, validateRelay(raw, req.headers.get("x-bot-name")));
+      return Response.json({ sent: true, channel_id: sent.channelId, message_ids: sent.messageIds }, { status: 201 });
     }
 
     if (path === "/api/audit" && req.method === "GET") {

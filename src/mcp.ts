@@ -1,6 +1,7 @@
 // A minimal, stateless MCP server over Streamable HTTP (JSON responses only).
 import { listQuestions } from "./db";
 import { ask, parseWait, publicView, validateAsk, waitForAnswer } from "./questions";
+import { sendRelay, validateRelay } from "./relay";
 import { InputError, type Env } from "./types";
 
 const SUPPORTED_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
@@ -51,6 +52,24 @@ const TOOLS = [
     },
   },
   {
+    name: "send_message",
+    description:
+      "Post a plain message in the team's Discord channel: no question, nothing to answer. Use it to pass along " +
+      "information, or text someone should copy, for example instructions to paste into another bot. By default the " +
+      "text goes in a code block so it copies exactly. Long text is split over several messages.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        text: { type: "string", description: "The message, exactly as it should be read or pasted. Up to 12000 characters." },
+        title: { type: "string", description: "Short line saying what this is, e.g. 'Prompt for Dior's bot'." },
+        mention_user_id: { type: "string", description: "Discord user id to notify (digits only). Optional." },
+        code_block: { type: "boolean", description: "Put the text in a code block for copying. Default true." },
+        bot_name: { type: "string", description: "Who is sending it." },
+      },
+      required: ["text"],
+    },
+  },
+  {
     name: "list_questions",
     description: "List recent questions asked to the humans, by status.",
     inputSchema: {
@@ -93,6 +112,10 @@ async function callTool(env: Env, name: string, args: Record<string, unknown>, b
         const q = await waitForAnswer(env, args.id, parseWait(args.wait_seconds, 30));
         if (!q) return text(`No question with id ${args.id}.`, true);
         return withGuidance(publicView(q));
+      }
+      case "send_message": {
+        const sent = await sendRelay(env, validateRelay(args, botHeader));
+        return text({ sent: true, messages: sent.messageIds.length, channel_id: sent.channelId });
       }
       case "list_questions": {
         const status = (args.status as string) ?? "pending";
